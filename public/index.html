@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EventHub - Event Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <header class="header">
+
+        <div class="logo">
+            <div class="logo-dot"></div>
+            <h2>EventHub</h2>
+        </div>
+
+        <button class="reset-btn" id="resetBtn">↻ Reset</button>
+
+    </header>
+
+
+    <section class="stats">
+
+        <div class="stat-box">
+            <p>TOTAL EVENTS</p>
+            <h2 id="totalEvents">0</h2>
+        </div>
+
+        <div class="stat-box">
+            <p>REGISTRATIONS</p>
+            <h2 id="totalRegistrations">0</h2>
+        </div>
+
+        <div class="stat-box">
+            <p>UPCOMING</p>
+            <h2 id="upcomingEvents">0</h2>
+        </div>
+
+        <div class="stat-box">
+            <p>VENUES</p>
+            <h2 id="totalVenues">0</h2>
+        </div>
+
+    </section>
+
+
+    <nav class="tabs">
+
+        <button class="tab active" data-section="eventsSection">
+            ▦ Events
+        </button>
+
+        <button class="tab" data-section="attendeesSection">
+            ♟ Attendees
+        </button>
+
+        <button class="tab" data-section="venuesSection">
+            📍 Venues
+        </button>
+
+    </nav>
+
+
+    <!-- EVENTS SECTION -->
+
+    <section id="eventsSection">
+
+        <div class="create-section">
+
+            <h3>✚ Create Event</h3>
+
+            <form id="eventForm">
+
+                <div class="form-grid">
+
+                    <div class="input-group">
+                        <label>EVENT TITLE</label>
+                        <input type="text" id="eventTitle"
+                        placeholder="e.g. Tech Conference 2026" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>CATEGORY</label>
+
+                        <select id="eventCategory" required>
+                            <option value="Conference">Conference</option>
+                            <option value="Workshop">Workshop</option>
+                            <option value="Concert">Concert</option>
+                            <option value="Seminar">Seminar</option>
+                            <option value="Exhibition">Exhibition</option>
+                            <option value="Sports">Sports</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label>DATE</label>
+                        <input type="date" id="eventDate" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>VENUE</label>
+
+                        <select id="eventVenue" required>
+                            <option value="">Select Venue</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group">
+                        <label>CAPACITY</label>
+                        <input type="number" id="eventCapacity"
+                        placeholder="Max attendees" min="1" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label>TICKET PRICE ($)</label>
+                        <input type="number" id="eventPrice"
+                        placeholder="0 for free" min="0" value="0" required>
+                    </div>
+
+                </div>
+
+                <div class="input-group description">
+                    <label>DESCRIPTION</label>
+                    <textarea id="eventDescription"
+                    placeholder="Write event details..."></textarea>
+                </div>
+
+                <button type="submit" class="create-btn" id="submitBtn">
+                    + Create Event
+                </button>
+
+                <button type="button" class="cancel-edit hidden"
+                id="cancelEditBtn">
+                    Cancel
+                </button>
+
+            </form>
+
+        </div>
+
+
+        <div class="event-grid" id="eventGrid"></div>
+
+    </section>
+
+
+    <!-- ATTENDEES SECTION -->
+
+    <section id="attendeesSection" class="hidden">
+
+        <h2 class="section-heading">Registered Attendees</h2>
+
+        <div class="table-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>NAME</th>
+                        <th>EMAIL</th>
+                        <th>EVENT</th>
+                        <th>DATE</th>
+                        <th>ACTION</th>
+                    </tr>
+                </thead>
+
+                <tbody id="attendeeTable"></tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- VENUES SECTION -->
+
+    <section id="venuesSection" class="hidden">
+
+        <h2 class="section-heading">Available Venues</h2>
+
+        <div class="venue-grid" id="venueGrid"></div>
+
+    </section>
+
+
+    <footer>
+
+        <h2>EventHub</h2>
+
+        <p>Manage your events easily with EventHub.</p>
+
+        <small>© 2026 EventHub. All Rights Reserved.</small>
+
+    </footer>
+
+</div>
+
+
+<!-- EVENT DETAILS MODAL -->
+
+<div class="modal hidden" id="detailModal">
+
+    <div class="modal-box">
+
+        <button class="close-btn" id="closeDetail">&times;</button>
+
+        <div id="detailContent"></div>
+
+    </div>
+
+</div>
+
+
+<!-- REGISTRATION MODAL -->
+
+<div class="modal hidden" id="registerModal">
+
+    <div class="modal-box">
+
+        <button class="close-btn" id="closeRegister">&times;</button>
+
+        <h2>Register for Event</h2>
+
+        <p>Enter your information to register.</p>
+
+        <form id="registerForm">
+
+            <input type="hidden" id="registerEventId">
+
+            <label>Full Name</label>
+            <input type="text" id="attendeeName"
+            placeholder="Your name" required>
+
+            <label>Email Address</label>
+            <input type="email" id="attendeeEmail"
+            placeholder="Your email" required>
+
+            <button type="submit" class="create-btn full-btn">
+                Register Now
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
