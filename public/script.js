@@ -1,176 +1,379 @@
 const API = "/api";
 
+let token = localStorage.getItem("eventhubToken");
+
 let events = [];
 let venues = [];
-let editingId = null;
 
-const eventForm = document.getElementById("eventForm");
-const eventGrid = document.getElementById("eventGrid");
-const registerForm = document.getElementById("registerForm");
-
-const eventTitle = document.getElementById("eventTitle");
-const eventCategory = document.getElementById("eventCategory");
-const eventDate = document.getElementById("eventDate");
-const eventVenue = document.getElementById("eventVenue");
-const eventCapacity = document.getElementById("eventCapacity");
-const eventPrice = document.getElementById("eventPrice");
-const eventDescription = document.getElementById("eventDescription");
-
-const submitBtn = document.getElementById("submitBtn");
-const cancelEditBtn = document.getElementById("cancelEditBtn");
+const $ = id => document.getElementById(id);
 
 
-async function apiRequest(url, options = {}) {
+// NOTIFICATION
 
-    const response = await fetch(API + url, {
-        headers: {
-            "Content-Type": "application/json"
-        },
-        ...options
-    });
+function showToast(message) {
 
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.message || "Something went wrong");
-    }
-
-    return data;
-}
-
-
-function notify(message) {
-
-    const toast = document.getElementById("toast");
+    const toast = $("toast");
 
     toast.textContent = message;
+
     toast.classList.add("show");
 
     setTimeout(() => {
         toast.classList.remove("show");
-    }, 2500);
+    }, 3000);
+
 }
 
 
-function escapeHTML(value = "") {
+// API REQUEST
 
-    return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[char]);
+async function request(url, method = "GET", data = null) {
+
+    const options = {
+
+        method: method,
+
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        }
+
+    };
+
+    if (data) {
+        options.body = JSON.stringify(data);
+    }
+
+    const response = await fetch(API + url, options);
+
+    const result = await response.json();
+
+    if (!response.ok) {
+
+        if (response.status === 401) {
+            logout(false);
+        }
+
+        throw new Error(result.message || "Something went wrong");
+
+    }
+
+    return result;
+
 }
 
 
-function formatDate(date) {
+// SHOW DASHBOARD
 
-    return new Date(date).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric"
+function showDashboard() {
+
+    $("dashboardContent").classList.remove("hidden");
+
+    $("loginBtn").classList.add("hidden");
+
+    $("logoutBtn").classList.remove("hidden");
+
+    $("adminEmail").textContent =
+        localStorage.getItem("adminEmail") || "Admin";
+
+}
+
+
+// HIDE DASHBOARD
+
+function hideDashboard() {
+
+    $("dashboardContent").classList.add("hidden");
+
+    $("loginBtn").classList.remove("hidden");
+
+    $("logoutBtn").classList.add("hidden");
+
+    $("adminEmail").textContent = "";
+
+}
+
+
+// OPEN LOGIN
+
+$("loginBtn").addEventListener("click", function() {
+
+    $("loginModal").classList.remove("hidden");
+
+});
+
+
+// CLOSE LOGIN
+
+$("closeLogin").addEventListener("click", function() {
+
+    $("loginModal").classList.add("hidden");
+
+});
+
+
+// LOGIN
+
+$("loginForm").addEventListener("submit", async function(e) {
+
+    e.preventDefault();
+
+    const email = $("loginEmail").value.trim();
+
+    const password = $("loginPassword").value;
+
+    try {
+
+        const response = await fetch(API + "/login", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                email,
+                password
+            })
+
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Login failed");
+        }
+
+        token = data.token;
+
+        localStorage.setItem("eventhubToken", token);
+
+        localStorage.setItem("adminEmail", data.email);
+
+        $("loginModal").classList.add("hidden");
+
+        $("loginForm").reset();
+
+        showDashboard();
+
+        await loadDashboard();
+
+        showToast("Login successful!");
+
+    }
+
+    catch (error) {
+
+        showToast(error.message);
+
+    }
+
+});
+
+
+// LOGOUT
+
+function logout(showMessage = true) {
+
+    localStorage.removeItem("eventhubToken");
+
+    localStorage.removeItem("adminEmail");
+
+    token = null;
+
+    events = [];
+
+    venues = [];
+
+    hideDashboard();
+
+    $("eventGrid").innerHTML = "";
+
+    $("venueGrid").innerHTML = "";
+
+    $("totalEvents").textContent = "0";
+
+    $("totalRegistrations").textContent = "0";
+
+    $("upcomingEvents").textContent = "0";
+
+    $("totalVenues").textContent = "0";
+
+    if (showMessage) {
+        showToast("Logged out successfully!");
+    }
+
+}
+
+$("logoutBtn").addEventListener("click", function() {
+
+    logout();
+
+});
+
+
+// CHECK LOGIN
+
+async function checkLogin() {
+
+    if (!token) {
+
+        hideDashboard();
+
+        return;
+
+    }
+
+    try {
+
+        await request("/verify");
+
+        showDashboard();
+
+        await loadDashboard();
+
+    }
+
+    catch (error) {
+
+        logout(false);
+
+    }
+
+}
+
+
+// LOAD DASHBOARD
+
+async function loadDashboard() {
+
+    await Promise.all([
+        loadEvents(),
+        loadVenues()
+    ]);
+
+    updateStatistics();
+
+}
+
+
+// LOAD EVENTS
+
+async function loadEvents() {
+
+    events = await request("/events");
+
+    renderEvents();
+
+}
+
+
+// LOAD VENUES
+
+async function loadVenues() {
+
+    venues = await request("/venues");
+
+    renderVenues();
+
+    updateVenueOptions();
+
+}
+
+
+// STATISTICS
+
+function updateStatistics() {
+
+    $("totalEvents").textContent = events.length;
+
+    const registrations = events.reduce(
+        (sum, event) => sum + (event.registered || 0),
+        0
+    );
+
+    $("totalRegistrations").textContent = registrations;
+
+    const today = new Date();
+
+    today.setHours(0, 0, 0, 0);
+
+    const upcoming = events.filter(event => {
+        return new Date(event.date) >= today;
     });
+
+    $("upcomingEvents").textContent = upcoming.length;
+
+    $("totalVenues").textContent = venues.length;
+
 }
 
+
+// CATEGORY ICON
 
 function getIcon(category) {
 
     const icons = {
-        Conference: "💻",
+
+        Conference: "🎤",
         Workshop: "🛠️",
         Concert: "🎵",
         Seminar: "📚",
-        Exhibition: "🎨",
-        Sports: "⚽"
+        Festival: "🎉",
+        Other: "🎪"
+
     };
 
-    return icons[category] || "🎉";
+    return icons[category] || "🎪";
+
 }
 
 
-async function loadData() {
+// SAFE HTML
 
-    try {
+function escapeHTML(value) {
 
-        const data = await apiRequest("/events");
+    return String(value ?? "").replace(/[&<>"']/g, character => {
 
-        events = data;
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
 
-        const venueData = await apiRequest("/venues");
-
-        venues = venueData;
-
-        updateVenueOptions();
-        displayEvents();
-        updateStatistics();
-        displayVenues();
-        displayAttendees();
-
-    } catch (error) {
-
-        notify(error.message);
-
-    }
-}
-
-
-function updateVenueOptions() {
-
-    eventVenue.innerHTML = '<option value="">Select Venue</option>';
-
-    venues.forEach(venue => {
-
-        eventVenue.innerHTML += `
-            <option value="${venue._id}">
-                ${escapeHTML(venue.name)}
-            </option>
-        `;
+        return entities[character];
 
     });
 
 }
 
 
-function updateStatistics() {
+// RENDER EVENTS
 
-    const registrations = events.reduce(
-        (total, event) => total + event.registrations.length, 0
-    );
+function renderEvents() {
 
-    const upcoming = events.filter(event =>
-        new Date(event.date) >= new Date(new Date().setHours(0, 0, 0, 0))
-    ).length;
+    const grid = $("eventGrid");
 
-    document.getElementById("totalEvents").textContent = events.length;
-
-    document.getElementById("totalRegistrations").textContent = registrations;
-
-    document.getElementById("upcomingEvents").textContent = upcoming;
-
-    document.getElementById("totalVenues").textContent = venues.length;
-
-}
-
-
-function displayEvents() {
-
-    eventGrid.innerHTML = "";
+    grid.innerHTML = "";
 
     if (events.length === 0) {
 
-        eventGrid.innerHTML = "<p>No events available. Create your first event!</p>";
+        grid.innerHTML = "<p>No events available. Create your first event!</p>";
 
         return;
+
     }
 
     events.forEach(event => {
 
-        const registered = event.registrations.length;
+        const percentage = event.capacity > 0
+            ? Math.min(100, (event.registered / event.capacity) * 100)
+            : 0;
 
-        const percentage = Math.min(
-            (registered / event.capacity) * 100, 100
-        );
+        const date = new Date(event.date).toLocaleDateString("en-GB");
 
         const card = document.createElement("div");
 
@@ -182,48 +385,48 @@ function displayEvents() {
 
                 ${getIcon(event.category)}
 
-                <span class="event-date">
-                    ${formatDate(event.date)}
-                </span>
+                <span class="event-date">${date}</span>
 
             </div>
 
             <div class="event-info">
 
-                <h3>${escapeHTML(event.title)}</h3>
+                <h3></h3>
 
-                <p>◆ ${escapeHTML(event.category)}</p>
+                <p>🏷️ ${escapeHTML(event.category || "Other")}</p>
 
-                <p>📍 ${escapeHTML(event.venue.name)}</p>
+                <p>📍 ${escapeHTML(event.venue || "Not specified")}</p>
 
-                <p>♟ ${registered}/${event.capacity} registered</p>
+                <p>👥 ${event.registered || 0}/${event.capacity} registered</p>
 
                 <div class="progress">
+
                     <div class="progress-fill"
-                    style="width:${percentage}%"></div>
+                        style="width:${percentage}%">
+                    </div>
+
                 </div>
 
                 <div class="event-bottom">
 
                     <span class="event-price">
-                        ${Number(event.price) === 0
+
+                        ${Number(event.ticketPrice) === 0
                             ? "Free"
-                            : "$" + Number(event.price).toFixed(2)}
+                            : Number(event.ticketPrice).toLocaleString("en-BD") + " BDT"}
+
                     </span>
 
                     <div class="event-actions">
 
-                        <button title="View"
-                        onclick="viewEvent('${event._id}')">◉</button>
+                        <button data-action="view"
+                            data-id="${event._id}">◉</button>
 
-                        <button title="Edit"
-                        onclick="editEvent('${event._id}')">✎</button>
+                        <button data-action="edit"
+                            data-id="${event._id}">✎</button>
 
-                        <button title="Delete"
-                        onclick="deleteEvent('${event._id}')">×</button>
-
-                        <button title="Register"
-                        onclick="openRegister('${event._id}')">+</button>
+                        <button data-action="delete"
+                            data-id="${event._id}">×</button>
 
                     </div>
 
@@ -233,325 +436,267 @@ function displayEvents() {
 
         `;
 
-        eventGrid.appendChild(card);
+        card.querySelector("h3").textContent = event.title;
+
+        grid.appendChild(card);
 
     });
 
 }
 
 
-eventForm.addEventListener("submit", async function(e) {
+// EVENT BUTTONS
 
-    e.preventDefault();
+$("eventGrid").addEventListener("click", async function(e) {
 
-    const eventData = {
+    const button = e.target.closest("button[data-action]");
 
-        title: eventTitle.value.trim(),
-        category: eventCategory.value,
-        date: eventDate.value,
-        venue: eventVenue.value,
-        capacity: Number(eventCapacity.value),
-        price: Number(eventPrice.value),
-        description: eventDescription.value.trim()
+    if (!button) return;
 
-    };
+    const id = button.dataset.id;
 
-    try {
+    const action = button.dataset.action;
 
-        if (editingId) {
+    const event = events.find(item => item._id === id);
 
-            await apiRequest("/events/" + editingId, {
-                method: "PUT",
-                body: JSON.stringify(eventData)
-            });
+    if (!event) return;
 
-            notify("Event updated successfully!");
+    if (action === "view") {
 
-        } else {
+        viewEvent(event);
 
-            await apiRequest("/events", {
-                method: "POST",
-                body: JSON.stringify(eventData)
-            });
+    }
 
-            notify("Event created successfully!");
+    if (action === "edit") {
+
+        editEvent(event);
+
+    }
+
+    if (action === "delete") {
+
+        if (confirm("Are you sure you want to delete this event?")) {
+
+            try {
+
+                await request("/events/" + id, "DELETE");
+
+                await loadDashboard();
+
+                showToast("Event deleted successfully!");
+
+            }
+
+            catch (error) {
+
+                showToast(error.message);
+
+            }
 
         }
-
-        resetForm();
-        await loadData();
-
-    } catch (error) {
-
-        notify(error.message);
 
     }
 
 });
 
 
-function editEvent(id) {
+// CREATE OR UPDATE EVENT
 
-    const event = events.find(item => item._id === id);
+$("eventForm").addEventListener("submit", async function(e) {
 
-    if (!event) return;
+    e.preventDefault();
 
-    editingId = id;
+    const id = $("eventId").value;
 
-    eventTitle.value = event.title;
-    eventCategory.value = event.category;
+    const eventData = {
 
-    eventDate.value = new Date(event.date).toISOString().split("T")[0];
+        title: $("eventTitle").value.trim(),
 
-    eventVenue.value = event.venue._id;
+        category: $("eventCategory").value,
 
-    eventCapacity.value = event.capacity;
-    eventPrice.value = event.price;
-    eventDescription.value = event.description || "";
+        date: $("eventDate").value,
 
-    submitBtn.textContent = "Update Event";
+        venue: $("eventVenue").value,
 
-    cancelEditBtn.classList.remove("hidden");
+        capacity: Number($("eventCapacity").value),
 
-    document.getElementById("eventsSection").scrollIntoView({
+        ticketPrice: Number($("ticketPrice").value),
+
+        description: $("eventDescription").value
+
+    };
+
+    if (eventData.capacity < 1 || eventData.ticketPrice < 0) {
+
+        showToast("Please enter valid numbers");
+
+        return;
+
+    }
+
+    try {
+
+        if (id) {
+
+            await request("/events/" + id, "PUT", eventData);
+
+            showToast("Event updated successfully!");
+
+        }
+
+        else {
+
+            await request("/events", "POST", eventData);
+
+            showToast("Event created successfully!");
+
+        }
+
+        resetEventForm();
+
+        await loadDashboard();
+
+    }
+
+    catch (error) {
+
+        showToast(error.message);
+
+    }
+
+});
+
+
+// EDIT EVENT
+
+function editEvent(event) {
+
+    $("eventId").value = event._id;
+
+    $("eventTitle").value = event.title;
+
+    $("eventCategory").value = event.category || "Other";
+
+    $("eventDate").value =
+        new Date(event.date).toISOString().split("T")[0];
+
+    $("eventCapacity").value = event.capacity;
+
+    $("ticketPrice").value = event.ticketPrice || 0;
+
+    $("eventDescription").value = event.description || "";
+
+    $("eventVenue").value = event.venue || "";
+
+    $("submitEvent").textContent = "Update Event";
+
+    $("cancelEdit").classList.remove("hidden");
+
+    $("eventsSection").scrollIntoView({
         behavior: "smooth"
     });
 
 }
 
 
-cancelEditBtn.addEventListener("click", resetForm);
+// RESET EVENT FORM
 
+function resetEventForm() {
 
-function resetForm() {
+    $("eventForm").reset();
 
-    eventForm.reset();
+    $("eventId").value = "";
 
-    editingId = null;
+    $("submitEvent").textContent = "+ Create Event";
 
-    submitBtn.textContent = "+ Create Event";
-
-    cancelEditBtn.classList.add("hidden");
-
-}
-
-
-async function deleteEvent(id) {
-
-    if (!confirm("Are you sure you want to delete this event?")) {
-        return;
-    }
-
-    try {
-
-        await apiRequest("/events/" + id, {
-            method: "DELETE"
-        });
-
-        notify("Event deleted successfully!");
-
-        await loadData();
-
-    } catch (error) {
-
-        notify(error.message);
-
-    }
+    $("cancelEdit").classList.add("hidden");
 
 }
 
+$("cancelEdit").addEventListener("click", resetEventForm);
 
-function viewEvent(id) {
 
-    const event = events.find(item => item._id === id);
+// VIEW EVENT
 
-    if (!event) return;
+function viewEvent(event) {
 
-    document.getElementById("detailContent").innerHTML = `
+    $("detailContent").innerHTML = `
 
-        <h2>${escapeHTML(event.title)}</h2>
+        <p><strong>Title:</strong> ${escapeHTML(event.title)}</p>
 
-        <p><b>Category:</b> ${escapeHTML(event.category)}</p>
+        <p><strong>Category:</strong> ${escapeHTML(event.category)}</p>
 
-        <p><b>Date:</b> ${formatDate(event.date)}</p>
+        <p><strong>Date:</strong> ${new Date(event.date).toLocaleDateString("en-GB")}</p>
 
-        <p><b>Venue:</b> ${escapeHTML(event.venue.name)}</p>
+        <p><strong>Venue:</strong> ${escapeHTML(event.venue)}</p>
 
-        <p><b>Capacity:</b> ${event.capacity}</p>
+        <p><strong>Capacity:</strong> ${event.capacity}</p>
 
-        <p><b>Registered:</b> ${event.registrations.length}</p>
+        <p><strong>Registered:</strong> ${event.registered || 0}</p>
 
-        <p><b>Ticket Price:</b> ${event.price === 0 ? "Free" : "$" + event.price}</p>
+        <p><strong>Ticket Price:</strong> ${event.ticketPrice} BDT</p>
 
-        <p><b>Description:</b> ${escapeHTML(event.description || "No description")}</p>
-
-        <button class="create-btn full-btn"
-        onclick="closeDetailModal();openRegister('${event._id}')">
-            Register Now
-        </button>
+        <p><strong>Description:</strong> ${escapeHTML(event.description || "No description")}</p>
 
     `;
 
-    document.getElementById("detailModal").classList.remove("hidden");
+    $("detailModal").classList.remove("hidden");
 
 }
 
+$("closeDetail").addEventListener("click", function() {
 
-function closeDetailModal() {
-
-    document.getElementById("detailModal").classList.add("hidden");
-
-}
-
-
-document.getElementById("closeDetail").addEventListener(
-    "click", closeDetailModal
-);
-
-
-function openRegister(id) {
-
-    const event = events.find(item => item._id === id);
-
-    if (!event) return;
-
-    if (event.registrations.length >= event.capacity) {
-
-        notify("Sorry! This event is full.");
-
-        return;
-    }
-
-    document.getElementById("registerEventId").value = id;
-
-    document.getElementById("registerModal").classList.remove("hidden");
-
-}
-
-
-document.getElementById("closeRegister").addEventListener("click", () => {
-
-    document.getElementById("registerModal").classList.add("hidden");
+    $("detailModal").classList.add("hidden");
 
 });
 
 
-registerForm.addEventListener("submit", async function(e) {
+// VENUE OPTIONS
 
-    e.preventDefault();
+function updateVenueOptions() {
 
-    const id = document.getElementById("registerEventId").value;
+    const select = $("eventVenue");
 
-    const attendee = {
+    const previousValue = select.value;
 
-        name: document.getElementById("attendeeName").value.trim(),
+    select.innerHTML = '<option value="">Select Venue</option>';
 
-        email: document.getElementById("attendeeEmail").value.trim()
+    venues.forEach(venue => {
 
-    };
+        const option = document.createElement("option");
 
-    try {
+        option.value = venue.name;
 
-        await apiRequest("/events/" + id + "/register", {
-            method: "POST",
-            body: JSON.stringify(attendee)
-        });
+        option.textContent = venue.name;
 
-        notify("Registration successful!");
-
-        registerForm.reset();
-
-        document.getElementById("registerModal").classList.add("hidden");
-
-        await loadData();
-
-    } catch (error) {
-
-        notify(error.message);
-
-    }
-
-});
-
-
-function displayAttendees() {
-
-    const table = document.getElementById("attendeeTable");
-
-    table.innerHTML = "";
-
-    events.forEach(event => {
-
-        event.registrations.forEach(attendee => {
-
-            const row = document.createElement("tr");
-
-            row.innerHTML = `
-
-                <td>${escapeHTML(attendee.name)}</td>
-
-                <td>${escapeHTML(attendee.email)}</td>
-
-                <td>${escapeHTML(event.title)}</td>
-
-                <td>${formatDate(attendee.registeredAt)}</td>
-
-                <td>
-                    <button onclick="cancelRegistration('${event._id}','${attendee._id}')">
-                        Cancel
-                    </button>
-                </td>
-
-            `;
-
-            table.appendChild(row);
-
-        });
+        select.appendChild(option);
 
     });
 
-    if (table.innerHTML === "") {
+    if (venues.some(venue => venue.name === previousValue)) {
 
-        table.innerHTML = `
-            <tr>
-                <td colspan="5">No attendees registered yet.</td>
-            </tr>
-        `;
+        select.value = previousValue;
 
     }
 
 }
 
 
-async function cancelRegistration(eventId, attendeeId) {
+// RENDER VENUES
 
-    if (!confirm("Cancel this registration?")) return;
+function renderVenues() {
 
-    try {
-
-        await apiRequest(
-            "/events/" + eventId + "/register/" + attendeeId,
-            { method: "DELETE" }
-        );
-
-        notify("Registration cancelled!");
-
-        await loadData();
-
-    } catch (error) {
-
-        notify(error.message);
-
-    }
-
-}
-
-
-function displayVenues() {
-
-    const grid = document.getElementById("venueGrid");
+    const grid = $("venueGrid");
 
     grid.innerHTML = "";
+
+    if (venues.length === 0) {
+
+        grid.innerHTML = "<p>No venues added yet.</p>";
+
+        return;
+
+    }
 
     venues.forEach(venue => {
 
@@ -561,13 +706,19 @@ function displayVenues() {
 
         box.innerHTML = `
 
-            <h3>📍 ${escapeHTML(venue.name)}</h3>
+            <h3></h3>
 
-            <p>Location: ${escapeHTML(venue.location)}</p>
+            <p>📍 ${escapeHTML(venue.location)}</p>
 
-            <p>Capacity: ${venue.capacity} people</p>
+            <p>👥 Capacity: ${venue.capacity}</p>
+
+            <button data-id="${venue._id}">
+                Delete Venue
+            </button>
 
         `;
+
+        box.querySelector("h3").textContent = venue.name;
 
         grid.appendChild(box);
 
@@ -576,48 +727,113 @@ function displayVenues() {
 }
 
 
-document.querySelectorAll(".tab").forEach(button => {
+// ADD VENUE
 
-    button.addEventListener("click", () => {
+$("venueForm").addEventListener("submit", async function(e) {
 
-        document.querySelectorAll(".tab").forEach(tab => {
-            tab.classList.remove("active");
-        });
+    e.preventDefault();
 
-        button.classList.add("active");
+    const venueData = {
 
-        document.querySelectorAll("#eventsSection, #attendeesSection, #venuesSection")
-            .forEach(section => section.classList.add("hidden"));
+        name: $("venueName").value.trim(),
 
-        document.getElementById(button.dataset.section)
-            .classList.remove("hidden");
+        location: $("venueLocation").value.trim(),
 
-    });
+        capacity: Number($("venueCapacity").value)
 
-});
+    };
 
+    if (venueData.capacity < 1) {
 
-document.getElementById("resetBtn").addEventListener("click", async () => {
+        showToast("Please enter a valid capacity");
 
-    if (!confirm("Reset all events and registrations?")) return;
+        return;
+
+    }
 
     try {
 
-        await apiRequest("/reset", {
-            method: "DELETE"
-        });
+        await request("/venues", "POST", venueData);
 
-        notify("All events and registrations deleted!");
+        $("venueForm").reset();
 
-        await loadData();
+        await loadDashboard();
 
-    } catch (error) {
+        showToast("Venue added successfully!");
 
-        notify(error.message);
+    }
+
+    catch (error) {
+
+        showToast(error.message);
 
     }
 
 });
 
 
-loadData();
+// DELETE VENUE
+
+$("venueGrid").addEventListener("click", async function(e) {
+
+    const button = e.target.closest("button[data-id]");
+
+    if (!button) return;
+
+    const id = button.dataset.id;
+
+    if (confirm("Delete this venue?")) {
+
+        try {
+
+            await request("/venues/" + id, "DELETE");
+
+            await loadDashboard();
+
+            showToast("Venue deleted successfully!");
+
+        }
+
+        catch (error) {
+
+            showToast(error.message);
+
+        }
+
+    }
+
+});
+
+
+// NAVIGATION TABS
+
+document.querySelectorAll(".tab").forEach(button => {
+
+    button.addEventListener("click", function() {
+
+        document.querySelectorAll(".tab").forEach(tab => {
+
+            tab.classList.remove("active");
+
+        });
+
+        this.classList.add("active");
+
+        $("eventsSection").classList.add("hidden");
+
+        $("attendeesSection").classList.add("hidden");
+
+        $("venuesSection").classList.add("hidden");
+
+        const section = this.dataset.tab;
+
+        $(section + "Section").classList.remove("hidden");
+
+    });
+
+});
+
+
+// START APPLICATION
+
+checkLogin();

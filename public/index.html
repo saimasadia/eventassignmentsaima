@@ -1,15 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>EventHub - Event Management System</title>
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
 <div class="dashboard">
+
+    <!-- HEADER -->
 
     <header class="header">
 
@@ -18,238 +23,289 @@
             <h2>EventHub</h2>
         </div>
 
-        <button class="reset-btn" id="resetBtn">↻ Reset</button>
+        <div class="header-buttons">
+
+            <span id="adminEmail"></span>
+
+            <button class="login-btn" id="loginBtn">
+                Login
+            </button>
+
+            <button class="reset-btn hidden" id="logoutBtn">
+                Logout
+            </button>
+
+        </div>
 
     </header>
 
+    <!-- DASHBOARD -->
 
-    <section class="stats">
+    <main id="dashboardContent" class="hidden">
 
-        <div class="stat-box">
-            <p>TOTAL EVENTS</p>
-            <h2 id="totalEvents">0</h2>
-        </div>
+        <!-- STATISTICS -->
 
-        <div class="stat-box">
-            <p>REGISTRATIONS</p>
-            <h2 id="totalRegistrations">0</h2>
-        </div>
+        <section class="stats">
 
-        <div class="stat-box">
-            <p>UPCOMING</p>
-            <h2 id="upcomingEvents">0</h2>
-        </div>
+            <div class="stat-box">
+                <p>TOTAL EVENTS</p>
+                <h2 id="totalEvents">0</h2>
+            </div>
 
-        <div class="stat-box">
-            <p>VENUES</p>
-            <h2 id="totalVenues">0</h2>
-        </div>
+            <div class="stat-box">
+                <p>REGISTRATIONS</p>
+                <h2 id="totalRegistrations">0</h2>
+            </div>
 
-    </section>
+            <div class="stat-box">
+                <p>UPCOMING EVENTS</p>
+                <h2 id="upcomingEvents">0</h2>
+            </div>
 
+            <div class="stat-box">
+                <p>VENUES</p>
+                <h2 id="totalVenues">0</h2>
+            </div>
 
-    <nav class="tabs">
+        </section>
 
-        <button class="tab active" data-section="eventsSection">
-            ▦ Events
-        </button>
+        <!-- NAVIGATION -->
 
-        <button class="tab" data-section="attendeesSection">
-            ♟ Attendees
-        </button>
+        <nav class="tabs">
 
-        <button class="tab" data-section="venuesSection">
-            📍 Venues
-        </button>
+            <button class="tab active" data-tab="events">
+                ▦ Events
+            </button>
 
-    </nav>
+            <button class="tab" data-tab="attendees">
+                ♟ Attendees
+            </button>
 
+            <button class="tab" data-tab="venues">
+                📍 Venues
+            </button>
 
-    <!-- EVENTS SECTION -->
+        </nav>
 
-    <section id="eventsSection">
+        <!-- EVENTS SECTION -->
 
-        <div class="create-section">
+        <section id="eventsSection">
 
-            <h3>✚ Create Event</h3>
+            <div class="create-section">
 
-            <form id="eventForm">
+                <h3>✚ Create Event</h3>
 
-                <div class="form-grid">
+                <form id="eventForm">
 
-                    <div class="input-group">
-                        <label>EVENT TITLE</label>
-                        <input type="text" id="eventTitle"
-                        placeholder="e.g. Tech Conference 2026" required>
+                    <input type="hidden" id="eventId">
+
+                    <div class="form-grid">
+
+                        <div class="input-group">
+                            <label>EVENT TITLE</label>
+                            <input type="text" id="eventTitle"
+                                placeholder="Enter event name" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label>CATEGORY</label>
+
+                            <select id="eventCategory" required>
+                                <option value="Conference">Conference</option>
+                                <option value="Workshop">Workshop</option>
+                                <option value="Concert">Concert</option>
+                                <option value="Seminar">Seminar</option>
+                                <option value="Festival">Festival</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        <div class="input-group">
+                            <label>DATE</label>
+                            <input type="date" id="eventDate" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label>VENUE</label>
+
+                            <select id="eventVenue" required>
+                                <option value="">Select Venue</option>
+                            </select>
+                        </div>
+
+                        <div class="input-group">
+                            <label>CAPACITY</label>
+                            <input type="number" id="eventCapacity"
+                                placeholder="Maximum attendees"
+                                min="1" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label>TICKET PRICE (BDT)</label>
+                            <input type="number" id="ticketPrice"
+                                placeholder="0 for free"
+                                min="0" value="0" required>
+                        </div>
+
                     </div>
 
-                    <div class="input-group">
-                        <label>CATEGORY</label>
+                    <div class="input-group description">
 
-                        <select id="eventCategory" required>
-                            <option value="Conference">Conference</option>
-                            <option value="Workshop">Workshop</option>
-                            <option value="Concert">Concert</option>
-                            <option value="Seminar">Seminar</option>
-                            <option value="Exhibition">Exhibition</option>
-                            <option value="Sports">Sports</option>
-                        </select>
+                        <label>DESCRIPTION</label>
+
+                        <textarea id="eventDescription"
+                            placeholder="Enter event description"></textarea>
+
                     </div>
 
-                    <div class="input-group">
-                        <label>DATE</label>
-                        <input type="date" id="eventDate" required>
+                    <button type="submit" class="create-btn" id="submitEvent">
+                        + Create Event
+                    </button>
+
+                    <button type="button"
+                        class="reset-btn hidden"
+                        id="cancelEdit">
+                        Cancel
+                    </button>
+
+                </form>
+
+            </div>
+
+            <div class="event-grid" id="eventGrid"></div>
+
+        </section>
+
+        <!-- ATTENDEES -->
+
+        <section id="attendeesSection" class="hidden">
+
+            <h2 class="section-heading">Attendees</h2>
+
+            <div class="table-container">
+
+                <p>No attendee records available yet.</p>
+
+            </div>
+
+        </section>
+
+        <!-- VENUES -->
+
+        <section id="venuesSection" class="hidden">
+
+            <h2 class="section-heading">Manage Venues</h2>
+
+            <div class="create-section">
+
+                <h3>+ Add New Venue</h3>
+
+                <form id="venueForm">
+
+                    <div class="form-grid">
+
+                        <div class="input-group">
+                            <label>VENUE NAME</label>
+                            <input type="text" id="venueName"
+                                placeholder="Venue name" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label>LOCATION</label>
+                            <input type="text" id="venueLocation"
+                                placeholder="Venue location" required>
+                        </div>
+
+                        <div class="input-group">
+                            <label>CAPACITY</label>
+                            <input type="number" id="venueCapacity"
+                                placeholder="Maximum capacity"
+                                min="1" required>
+                        </div>
+
                     </div>
 
-                    <div class="input-group">
-                        <label>VENUE</label>
+                    <button type="submit" class="create-btn">
+                        + Add Venue
+                    </button>
 
-                        <select id="eventVenue" required>
-                            <option value="">Select Venue</option>
-                        </select>
-                    </div>
+                </form>
 
-                    <div class="input-group">
-                        <label>CAPACITY</label>
-                        <input type="number" id="eventCapacity"
-                        placeholder="Max attendees" min="1" required>
-                    </div>
+            </div>
 
-                    <div class="input-group">
-                        <label>TICKET PRICE ($)</label>
-                        <input type="number" id="eventPrice"
-                        placeholder="0 for free" min="0" value="0" required>
-                    </div>
+            <div class="venue-grid" id="venueGrid"></div>
 
-                </div>
+        </section>
 
-                <div class="input-group description">
-                    <label>DESCRIPTION</label>
-                    <textarea id="eventDescription"
-                    placeholder="Write event details..."></textarea>
-                </div>
+    </main>
 
-                <button type="submit" class="create-btn" id="submitBtn">
-                    + Create Event
-                </button>
+    <!-- LOGIN MODAL -->
 
-                <button type="button" class="cancel-edit hidden"
-                id="cancelEditBtn">
-                    Cancel
+    <div class="modal hidden" id="loginModal">
+
+        <div class="modal-box">
+
+            <button class="close-btn" id="closeLogin">
+                &times;
+            </button>
+
+            <h2>Admin Login</h2>
+
+            <p>Login to manage your events.</p>
+
+            <form id="loginForm">
+
+                <label>Email Address</label>
+
+                <input type="email" id="loginEmail"
+                    placeholder="Enter admin email" required>
+
+                <label>Password</label>
+
+                <input type="password" id="loginPassword"
+                    placeholder="Enter password" required>
+
+                <button type="submit" class="login-btn full-btn">
+                    Login
                 </button>
 
             </form>
 
         </div>
 
+    </div>
 
-        <div class="event-grid" id="eventGrid"></div>
+    <!-- EVENT DETAILS -->
 
-    </section>
+    <div class="modal hidden" id="detailModal">
 
+        <div class="modal-box">
 
-    <!-- ATTENDEES SECTION -->
+            <button class="close-btn" id="closeDetail">
+                &times;
+            </button>
 
-    <section id="attendeesSection" class="hidden">
+            <h2>Event Details</h2>
 
-        <h2 class="section-heading">Registered Attendees</h2>
-
-        <div class="table-container">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>NAME</th>
-                        <th>EMAIL</th>
-                        <th>EVENT</th>
-                        <th>DATE</th>
-                        <th>ACTION</th>
-                    </tr>
-                </thead>
-
-                <tbody id="attendeeTable"></tbody>
-
-            </table>
+            <div id="detailContent"></div>
 
         </div>
 
-    </section>
+    </div>
 
-
-    <!-- VENUES SECTION -->
-
-    <section id="venuesSection" class="hidden">
-
-        <h2 class="section-heading">Available Venues</h2>
-
-        <div class="venue-grid" id="venueGrid"></div>
-
-    </section>
-
+    <!-- FOOTER -->
 
     <footer>
 
         <h2>EventHub</h2>
 
-        <p>Manage your events easily with EventHub.</p>
+        <p>Manage your events easily and efficiently.</p>
 
         <small>© 2026 EventHub. All Rights Reserved.</small>
 
     </footer>
 
 </div>
-
-
-<!-- EVENT DETAILS MODAL -->
-
-<div class="modal hidden" id="detailModal">
-
-    <div class="modal-box">
-
-        <button class="close-btn" id="closeDetail">&times;</button>
-
-        <div id="detailContent"></div>
-
-    </div>
-
-</div>
-
-
-<!-- REGISTRATION MODAL -->
-
-<div class="modal hidden" id="registerModal">
-
-    <div class="modal-box">
-
-        <button class="close-btn" id="closeRegister">&times;</button>
-
-        <h2>Register for Event</h2>
-
-        <p>Enter your information to register.</p>
-
-        <form id="registerForm">
-
-            <input type="hidden" id="registerEventId">
-
-            <label>Full Name</label>
-            <input type="text" id="attendeeName"
-            placeholder="Your name" required>
-
-            <label>Email Address</label>
-            <input type="email" id="attendeeEmail"
-            placeholder="Your email" required>
-
-            <button type="submit" class="create-btn full-btn">
-                Register Now
-            </button>
-
-        </form>
-
-    </div>
-
-</div>
-
 
 <div class="toast" id="toast"></div>
 
